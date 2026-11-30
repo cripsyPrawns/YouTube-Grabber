@@ -16,6 +16,8 @@ import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { isWindows } from '../lib/platform.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { TOOLS_DIR, toolPath } from './lib/tools.js';
 
 const RELEASE = 'https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1';
@@ -50,16 +52,24 @@ const TARGETS = {
   },
 };
 
-function urlFor(tool, platform, arch) {
+function dirFromArgv() {
+  const index = process.argv.indexOf('--dir');
+  return index >= 0 && process.argv[index + 1] ? process.argv[index + 1] : null;
+}
+
+/** A tool's download URL. Exported so the Mac app build can fetch a second architecture. */
+export function urlFor(tool, platform, arch) {
   const entry = TARGETS[tool]?.[platform];
   if (!entry) return null;
   if (typeof entry === 'string') return entry;
   return entry[arch] || entry.x64 || Object.values(entry)[0];
 }
 
-function dirFromArgv() {
-  const index = process.argv.indexOf('--dir');
-  return index >= 0 && process.argv[index + 1] ? process.argv[index + 1] : null;
+/** Download one tool to one path. Used here and by scripts/build-macos-app.sh. */
+export async function fetchTool(tool, destination, { platform, arch } = {}) {
+  const url = urlFor(tool, platform || process.platform, arch || process.arch);
+  if (!url) throw new Error(`${tool}: no build for ${platform || process.platform}/${arch || process.arch}`);
+  return download(url, destination, tool);
 }
 
 async function exists(file) {
@@ -125,7 +135,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(`setup: ${error.message}`);
-  process.exitCode = 1;
-});
+// Only run when invoked directly, so the Mac app build can import urlFor and
+// fetchTool without downloading anything as a side effect.
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main().catch((error) => {
+    console.error(`setup: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

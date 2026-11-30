@@ -315,6 +315,9 @@ node scripts/make-icon.mjs       # draw assets/AppIcon.icns
 ./scripts/build-macos-app.sh     # → dist/YouTube Grabber.app
 ```
 
+The build is **universal** by default — x86_64 and arm64 both — so one download
+runs on Intel Macs and Apple Silicon. Add `--arch arm64` for a smaller single-architecture build.
+
 A `.app` can only be built on macOS. The release workflow
 ([.github/workflows/release.yml](.github/workflows/release.yml)) runs exactly
 these steps on a macOS runner when you push a tag:
