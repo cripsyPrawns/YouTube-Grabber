@@ -1,19 +1,32 @@
 name: Release
 
-# Tag a commit and push the tag — GitHub then builds the Mac app itself and
-# attaches it to a Release:
+# Builds the Mac app and publishes it as a download.
 #
-#   git tag v1.0.0
-#   git push origin v1.0.0
+# Every push to main refreshes the "latest" download, so there is always a
+# current build on the Releases page without doing anything. A versioned
+# release is a tag:
 #
-# Running it from the Actions tab works too (workflow_dispatch).
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# The Actions tab's "Run workflow" button does the same thing on demand; give it
+# a name like v1.0.1 to publish that version, or leave it empty for "latest".
 on:
   push:
     tags: ['v*']
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release name, e.g. v1.0.0 (leave empty for "latest")'
+        required: false
+        default: ''
 
 permissions:
   contents: write
+
+env:
+  # A tag builds a versioned release; anything else refreshes "latest".
+  TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.version || 'latest' }}
 
 jobs:
   macos-app:
@@ -35,9 +48,8 @@ jobs:
       - name: Build the bundle
         run: ./scripts/build-macos-app.sh
 
-      # Proves the bundle really starts: its launcher is run directly, so a
-      # broken path or a missing binary fails here rather than in someone's
-      # Downloads folder.
+      # Runs the bundle's own launcher, so a broken path or a missing binary
+      # fails here rather than in someone's Downloads folder.
       - name: Smoke-test the bundle
         run: |
           "./dist/YouTube Grabber.app/Contents/MacOS/YouTube Grabber" --no-open --port 7898 &
@@ -47,8 +59,9 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:7898/api/health | tee /dev/stderr | grep -q '"ok":true'
+          curl -sf http://127.0.0.1:7898/ | grep -q 'YouTube Grabber'
           kill $APP_PID
-          echo "bundle starts and finds its tools"
+          echo "the bundle starts and finds its tools"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -56,18 +69,41 @@ jobs:
           path: dist/YouTube-Grabber-macOS.zip
           if-no-files-found: error
 
-      - name: Attach to the Release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish the download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || \
-            gh release create "$GITHUB_REF_NAME" --title "YouTube Grabber $GITHUB_REF_NAME" \
-              --notes "Mac app: download YouTube-Grabber-macOS.zip below, unzip it, and drag the app to Applications. It is unsigned, so the first launch needs a right-click → Open (or run \`xattr -dr com.apple.quarantine \"/Applications/YouTube Grabber.app\"\`). On Windows and Linux, use the source: see the README."
-          gh release upload "$GITHUB_REF_NAME" dist/YouTube-Grabber-macOS.zip --clobber
+          cat > notes.md <<'TEXT'
+          Download **YouTube-Grabber-macOS.zip** below, unzip it, and drag
+          **YouTube Grabber** to your Applications folder. It is self-contained:
+          Node, yt-dlp and ffmpeg are all inside, so nothing else needs installing.
+
+          It is **not signed or notarized** by Apple, so the first launch needs one
+          right-click → **Open** → **Open**. Or, in Terminal:
+
+          ```sh
+          xattr -dr com.apple.quarantine "/Applications/YouTube Grabber.app"
+          ```
+
+          Downloads land in `~/Downloads/YouTube`.
+
+          **Windows and Linux:** no app bundle — use the source, it is three clicks.
+          See the [README](https://github.com/${{ github.repository }}#get-it-running).
+          TEXT
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/YouTube-Grabber-macOS.zip --clobber
+            echo "updated the existing release $TAG"
+          else
+            gh release create "$TAG" dist/YouTube-Grabber-macOS.zip \
+              --target "$GITHUB_SHA" \
+              --title "YouTube Grabber $TAG" \
+              --notes-file notes.md
+            echo "created the release $TAG"
+          fi
 
   source-archives:
-    name: Source archives
+    name: Source archive
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,8 +119,8 @@ jobs:
           path: dist/YouTube-Grabber-source.zip
           if-no-files-found: error
 
-      - name: Attach to the Release
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Attach it to a versioned release
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/YouTube-Grabber-source.zip --clobber
+        run: gh release upload "$TAG" dist/YouTube-Grabber-source.zip --clobber

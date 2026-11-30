@@ -55,8 +55,8 @@ If Windows shows *"Windows protected your PC"*, click **More info** →
 
 ### The Mac app (no Terminal at all)
 
-Every tagged release also has **`YouTube-Grabber-macOS.zip`** on its
-[Releases page](../../releases): unzip it, drag **YouTube Grabber** to your
+The [Releases page](../../releases) always has a current
+**`YouTube-Grabber-macOS.zip`**: unzip it, drag **YouTube Grabber** to your
 Applications folder, and open it. It is self-contained — Node, yt-dlp and ffmpeg
 are all inside it — so nothing has to be installed.
 
