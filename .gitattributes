@@ -1,0 +1,5 @@
+
+# the launcher must be CRLF on Windows
+*.bat text eol=crlf
+*.command text eol=lf
+*.sh text eol=lf

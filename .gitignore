@@ -1,0 +1,19 @@
+node_modules/
+.DS_Store
+
+# Download scratch data and queue state
+*.part
+*.part[0-9]*
+*.idlecache.json
+
+# YouTube Grabber: the bundled yt-dlp / ffmpeg binaries
+youtube/tools/
+
+# YouTube Grabber: where the page remembers your support link
+youtube/config.json
+
+# Lumen Enhance: uploads, renders, accounts and the licence secret
+enhance/data/
+
+# Built Mac app (scripts/build-macos-app.sh)
+dist/

@@ -1,0 +1,73 @@
+name: CI
+
+# Runs the test suite on all three systems, and checks that the YouTube
+# Grabber server actually starts and serves its page on each of them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} · node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ['20', '22']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Unit tests
+        run: npm test
+
+      # The two media binaries are 80 MB, so they are downloaded here rather
+      # than committed — which is also the path a user takes, so this checks it.
+      - name: Fetch yt-dlp and ffmpeg
+        run: node youtube/setup.js
+
+      - name: The app starts and serves its page (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: |
+          node youtube/server.js --no-open --port 7899 > server.log 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:7899/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:7899/ | grep -q 'YouTube Grabber'
+          curl -sf http://127.0.0.1:7899/api/health | grep -q '"ok":true'
+          kill $SERVER_PID
+          cat server.log
+
+      - name: The app starts and serves its page (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          node youtube/server.js --no-open --port 7899 > server.log 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:7899/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:7899/ | grep -q 'YouTube Grabber'
+          curl -sf http://127.0.0.1:7899/api/health | grep -q '"ok":true'
+          kill $SERVER_PID
+          cat server.log
+
+      - name: yt-dlp and ffmpeg both run
+        run: |
+          node -e "
+          import('./youtube/lib/tools.js').then(async ({ resolveTools }) => {
+            const t = await resolveTools();
+            if (!t.ok) { console.error('missing: ' + t.missing.join(', ')); process.exit(1); }
+            console.log('yt-dlp: ' + t.ytdlp);
+            console.log('ffmpeg: ' + t.ffmpeg);
+          })"

@@ -1,0 +1,34 @@
+{
+  "name": "youtube-grabber",
+  "version": "1.0.0",
+  "description": "Save YouTube videos at the exact quality the upload has, with their audio and thumbnail. A local app for macOS, Windows and Linux.",
+  "type": "module",
+  "bin": {
+    "idlecache": "./bin/idlecache.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "src",
+    "scripts",
+    "youtube",
+    "enhance",
+    "assets",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node scripts/demo.mjs",
+    "start": "node bin/idlecache.js",
+    "yt": "node youtube/server.js",
+    "yt:setup": "node youtube/setup.js",
+    "yt:app": "sh scripts/build-macos-app.sh",
+    "icon": "node scripts/make-icon.mjs",
+    "enhance": "node enhance/server.js",
+    "enhance:mint": "node enhance/mint.js"
+  },
+  "license": "MIT"
+}

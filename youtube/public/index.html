@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YouTube Grabber — highest quality, on your computer</title>
+    <meta name="description" content="A local app that saves YouTube videos at the exact quality the upload has, with their audio and thumbnail. Nothing is re-encoded, nothing leaves your computer." />
+    <link rel="stylesheet" href="/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='7' fill='%23ff4d3d'/%3E%3Cpath d='M10 8l6.5 4-6.5 4z' fill='white'/%3E%3C/svg%3E"
+    />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="nav">
+      <div class="nav-inner">
+        <a class="brand" href="#top">
+          <span class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M9.5 7.5l8 4.5-8 4.5z" /></svg>
+          </span>
+          <span class="brand-text">
+            <strong>YouTube Grabber</strong>
+            <small>local · lossless · free</small>
+          </span>
+        </a>
+
+        <nav class="nav-links" aria-label="Sections">
+          <a href="#downloader" data-nav>Downloader</a>
+          <a href="#about" data-nav>About</a>
+          <a class="nav-support" href="https://www.buymeacoffee.com/" data-support target="_blank" rel="noopener">
+            <svg class="milk" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 9V6.1L12 3l3 3.1V9" />
+              <path d="M7.6 9h8.8l1 11.3a1.6 1.6 0 0 1-1.6 1.7H8.2a1.6 1.6 0 0 1-1.6-1.7z" />
+              <path d="M8.1 15h7.8" />
+            </svg>
+            <span>Buy me a milk</span>
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="shell" id="top">
+      <section class="hero">
+        <span class="eyebrow reveal" style="--d: 0ms">
+          <span class="pulse"></span>
+          Runs on your computer · nothing is uploaded
+        </span>
+
+        <h1 class="reveal" style="--d: 70ms">
+          Every video, in the quality<br /><span class="grad">the upload actually has.</span>
+        </h1>
+
+        <p class="lede reveal" style="--d: 140ms">
+          Paste a link and it saves the exact streams YouTube serves — up to 4K, with the
+          original audio and the full-size thumbnail. No re-encoding, no quality guesswork.
+        </p>
+
+        <section class="panel search reveal" style="--d: 210ms">
+          <form id="lookup-form" autocomplete="off">
+            <div class="input-wrap">
+              <svg class="input-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M10.6 13.4a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3M13.4 10.6a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3"
+                />
+              </svg>
+              <input
+                id="url-input"
+                type="text"
+                placeholder="Paste a YouTube link — youtube.com/watch?v=…, youtu.be/…, or the id"
+                spellcheck="false"
+              />
+              <button id="paste-button" class="btn ghost tiny" type="button">Paste</button>
+            </div>
+            <button id="fetch-button" class="btn primary" type="submit">
+              <span>Fetch video</span>
+            </button>
+          </form>
+          <p id="lookup-error" class="error-line" hidden></p>
+        </section>
+
+        <div class="badges reveal" style="--d: 280ms">
+          <span><i class="dot-accent"></i> Up to 2160p60</span>
+          <span><i class="dot-mint"></i> Streams copied, not re-encoded</span>
+          <span><i class="dot-violet"></i> yt-dlp + ffmpeg, bundled</span>
+        </div>
+      </section>
+
+      <section id="result" class="panel result" hidden>
+        <div class="result-head">
+          <div class="thumb">
+            <img id="thumb-img" alt="" loading="lazy" />
+            <span id="thumb-badge" class="thumb-badge"></span>
+          </div>
+          <div class="result-meta">
+            <h2 id="video-title"></h2>
+            <p class="meta-row">
+              <span id="video-uploader"></span>
+              <span id="video-duration" class="meta-chip"></span>
+              <span id="video-formats" class="meta-chip"></span>
+            </p>
+            <p id="video-note" class="hint" hidden></p>
+          </div>
+        </div>
+
+        <div class="modes" role="tablist">
+          <span class="tab-glide" aria-hidden="true"></span>
+          <button class="mode is-active" data-mode="video" type="button" role="tab">Video + audio</button>
+          <button class="mode" data-mode="audio" type="button" role="tab">Audio only</button>
+          <button class="mode" data-mode="thumbnail" type="button" role="tab">Thumbnail</button>
+        </div>
+
+        <div id="panel-video" class="options">
+          <div class="field-block">
+            <span class="field-label">Quality <em>· what this upload has</em></span>
+            <div id="quality-grid" class="quality-grid"></div>
+            <p id="quality-note" class="hint"></p>
+          </div>
+          <div class="options-row">
+            <label class="field">
+              <span>Codec</span>
+              <select id="codec-select"></select>
+            </label>
+          </div>
+          <div class="checks">
+            <label class="check">
+              <input id="opt-thumb" type="checkbox" checked />
+              <span>Save the thumbnail too</span>
+            </label>
+            <label class="check">
+              <input id="opt-audio-too" type="checkbox" />
+              <span>Also save a 320 kbps MP3 of the audio</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="panel-audio" class="options" hidden>
+          <div class="field-block">
+            <span class="field-label">Format <em>· the original track is a straight copy</em></span>
+            <div id="audio-grid" class="quality-grid"></div>
+          </div>
+          <div class="checks">
+            <label class="check">
+              <input id="opt-thumb-audio" type="checkbox" />
+              <span>Save the thumbnail too</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="panel-thumbnail" class="options" hidden>
+          <div class="field-block">
+            <span class="field-label">File format</span>
+            <div id="thumbnail-grid" class="quality-grid"></div>
+            <p id="thumb-note" class="hint"></p>
+          </div>
+        </div>
+
+        <details class="advanced">
+          <summary>Advanced</summary>
+          <div class="advanced-body">
+            <label class="field">
+              <span>Browser cookies</span>
+              <select id="cookies-select">
+                <option value="none">Not needed</option>
+                <option value="safari">Safari</option>
+                <option value="chrome">Chrome</option>
+                <option value="firefox">Firefox</option>
+                <option value="edge">Edge</option>
+                <option value="brave">Brave</option>
+                <option value="chromium">Chromium</option>
+              </select>
+            </label>
+            <label class="check">
+              <input id="opt-playlist" type="checkbox" />
+              <span>Download the whole playlist</span>
+            </label>
+            <p class="hint">
+              Age-restricted videos and “confirm you're not a bot” need the cookies of a browser you are
+              signed in to YouTube with.
+            </p>
+          </div>
+        </details>
+
+        <div class="result-foot">
+          <p class="where">Saving to <code id="out-dir">…</code></p>
+          <button id="download-button" class="btn primary big" type="button">
+            <span>Download</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="downloader" class="queue">
+        <div class="section-head reveal">
+          <h2>Downloads</h2>
+          <span id="queue-count" class="muted"></span>
+        </div>
+        <div id="jobs" class="jobs"></div>
+        <p id="queue-empty" class="empty reveal">Nothing downloading yet — paste a link above.</p>
+      </section>
+
+      <section id="about" class="about">
+        <div class="section-head reveal">
+          <h2>About this site</h2>
+          <span class="muted">what it does, and what it refuses to do</span>
+        </div>
+
+        <div class="about-grid">
+          <article class="about-card reveal" style="--d: 0ms">
+            <span class="about-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6" /></svg>
+            </span>
+            <h3>A downloader, and only that</h3>
+            <p>
+              Paste a link, choose what you want, and the file lands on your computer. There is no account,
+              no cloud, no upload queue and no telemetry — the page you are reading is served by a small
+              Node server running on this machine.
+            </p>
+          </article>
+
+          <article class="about-card reveal" style="--d: 80ms">
+            <span class="about-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.6 4.2 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.3l6.1-.7z" /></svg>
+            </span>
+            <h3>Quality you can verify</h3>
+            <p>
+              Above 720p YouTube ships video and audio as separate streams. They are copied
+              bit-for-bit and muxed into one <code>.mp4</code> — a container change, not an encode.
+              Thumbnails are saved exactly as served. MP3 and JPEG are the only lossy options, and
+              they say so.
+            </p>
+          </article>
+
+          <article class="about-card reveal" style="--d: 160ms">
+            <span class="about-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            </span>
+            <h3>Private by construction</h3>
+            <p>
+              The only network traffic is to YouTube, plus the occasional version check from yt-dlp.
+              Nothing about what you download is stored anywhere but this folder, and the server
+              listens on <code>127.0.0.1</code> alone.
+            </p>
+          </article>
+
+          <article class="about-card support-card reveal" style="--d: 240ms">
+            <span class="about-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M9 9V6.1L12 3l3 3.1V9" />
+                <path d="M7.6 9h8.8l1 11.3a1.6 1.6 0 0 1-1.6 1.7H8.2a1.6 1.6 0 0 1-1.6-1.7z" />
+                <path d="M8.1 15h7.8" />
+              </svg>
+            </span>
+            <h3>Buy me a milk</h3>
+            <p>
+              It is free and stays free. If it saved you a re-encode and a subscription, a glass of
+              milk is the going rate — hold the coffee.
+            </p>
+            <a class="btn milk-btn" href="https://www.buymeacoffee.com/" data-support target="_blank" rel="noopener">
+              <svg class="milk" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 9V6.1L12 3l3 3.1V9" />
+                <path d="M7.6 9h8.8l1 11.3a1.6 1.6 0 0 1-1.6 1.7H8.2a1.6 1.6 0 0 1-1.6-1.7z" />
+                <path d="M8.1 15h7.8" />
+              </svg>
+              <span>Buy me a milk</span>
+            </a>
+
+            <details class="support-set">
+              <summary>Point this at your own page</summary>
+              <form id="support-form" class="support-form">
+                <label for="support-url">Your support link</label>
+                <input
+                  id="support-url"
+                  name="url"
+                  type="url"
+                  inputmode="url"
+                  placeholder="https://buymeacoffee.com/yourname"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <p class="support-hint">
+                  Saved in <code>youtube/config.json</code> on this computer and used by every
+                  “Buy me a milk” button. Leave it empty to go back to the default.
+                </p>
+                <div class="support-actions">
+                  <button class="btn milk-btn" type="submit">Save link</button>
+                  <span id="support-status" class="support-status" role="status"></span>
+                </div>
+              </form>
+            </details>
+          </article>
+        </div>
+
+        <div class="how reveal">
+          <h3>How a download actually runs</h3>
+          <ol class="steps">
+            <li>
+              <span class="step-n">1</span>
+              <div><strong>Probe</strong><p>yt-dlp asks YouTube what this video has: every resolution, codec, bitrate and thumbnail.</p></div>
+            </li>
+            <li>
+              <span class="step-n">2</span>
+              <div><strong>Fetch</strong><p>The chosen video and audio streams are pulled at full size, in parallel fragments.</p></div>
+            </li>
+            <li>
+              <span class="step-n">3</span>
+              <div><strong>Mux</strong><p>ffmpeg copies both streams into one file and puts the index first so it plays immediately.</p></div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <span id="tools-pill" class="pill" data-state="pending">
+          <span class="dot"></span>
+          <span id="tools-text">Checking tools…</span>
+        </span>
+        <span class="foot-credit">
+          Built with <a href="https://github.com/yt-dlp/yt-dlp" target="_blank" rel="noopener">yt-dlp</a> and ffmpeg · everything runs on your computer
+        </span>
+        <a class="foot-support" href="https://www.buymeacoffee.com/" data-support target="_blank" rel="noopener">
+          <svg class="milk" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 9V6.1L12 3l3 3.1V9" />
+            <path d="M7.6 9h8.8l1 11.3a1.6 1.6 0 0 1-1.6 1.7H8.2a1.6 1.6 0 0 1-1.6-1.7z" />
+            <path d="M8.1 15h7.8" />
+          </svg>
+          Buy me a milk
+        </a>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lumen Enhance</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='7' fill='%237c6bff'/%3E%3Cpath d='M12 5l2.4 4.6 5.1.8-3.7 3.6.9 5.1L12 16.7 7.3 19l.9-5.1L4.5 10.4l5.1-.8z' fill='white'/%3E%3C/svg%3E"
+    />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="aurora" aria-hidden="true"></div>
+
+    <main class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3.5l2.7 5.4 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.8l6-.9z" />
+            </svg>
+          </span>
+          <div class="brand-text">
+            <h1>Lumen Enhance</h1>
+            <p>Upscale, denoise and smooth any clip — then see it against the original.</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div id="tools-pill" class="pill" data-state="pending">
+            <span class="dot"></span>
+            <span id="tools-text">Checking ffmpeg…</span>
+          </div>
+          <button id="account-chip" class="chip" type="button">
+            <span id="account-name">Sign in</span>
+            <span id="account-plan" class="chip-plan" hidden></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ---------- pick a video ---------- -->
+
+      <section id="picker" class="panel picker">
+        <input id="file-input" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska,.mp4,.mov,.webm,.mkv" hidden />
+        <div class="dropzone" id="dropzone" role="button" tabindex="0">
+          <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+          </svg>
+          <span class="drop-title">Drop a video here, or click to choose one</span>
+          <span class="drop-sub">MP4, MOV, WebM or MKV · stays on your Mac · up to 8 GB</span>
+        </div>
+        <div class="picker-alt">
+          <span>Nothing handy?</span>
+          <button id="sample-button" class="btn ghost small" type="button">Use the generated sample clip</button>
+        </div>
+        <div id="upload-bar" class="upload-bar" hidden>
+          <div class="upload-fill" id="upload-fill"></div>
+          <span id="upload-text">Uploading…</span>
+        </div>
+      </section>
+
+      <!-- ---------- the compare stage ---------- -->
+
+      <section id="workspace" class="panel workspace" hidden>
+        <div class="source-bar">
+          <div class="source-meta">
+            <strong id="source-name">—</strong>
+            <span id="source-info" class="muted"></span>
+          </div>
+          <div class="source-actions">
+            <button id="change-button" class="btn ghost small" type="button">Change video</button>
+            <button id="render-again" class="btn ghost small" type="button">Re-render</button>
+          </div>
+        </div>
+
+        <div class="compare-shell">
+          <div id="stage" class="stage" data-mode="wipe" data-empty="true" style="--split: 50%">
+            <div class="plane plane-before">
+              <video id="video-before" playsinline muted preload="auto"></video>
+              <span class="tag">Before</span>
+            </div>
+            <div class="plane plane-after">
+              <video id="video-after" playsinline muted preload="auto"></video>
+              <span class="tag tag-after">After</span>
+            </div>
+            <div id="divider" class="divider" role="separator" aria-label="Before and after divider">
+              <span class="divider-handle">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L5 12l4 6M15 6l4 6-4 6" /></svg>
+              </span>
+            </div>
+            <div id="stage-empty" class="stage-empty">
+              <p>Enhance the clip to compare it here.</p>
+              <span class="muted">You will get the original and the render on one screen, side by side.</span>
+            </div>
+          </div>
+
+          <div class="transport">
+            <button id="play" class="play-btn" type="button" aria-label="Play">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z" /></svg>
+            </button>
+            <span id="time" class="time">0:00 / 0:00</span>
+            <input id="seek" class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek" />
+            <button id="sound" class="icon-btn" type="button" aria-label="Sound" title="Sound">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6.5 9H3v6h3.5L11 19zM15.5 9.5a3.5 3.5 0 0 1 0 5" /></svg>
+            </button>
+            <button id="loop" class="icon-btn" type="button" aria-label="Loop" title="Loop">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a6 6 0 0 1 6-6h7m0 0l-3-3m3 3l-3 3M20 14a6 6 0 0 1-6 6H7m0 0l3 3m-3-3l3-3" /></svg>
+            </button>
+          </div>
+
+          <div class="compare-modes" role="tablist">
+            <button class="mode is-active" data-compare="wipe" type="button" role="tab">Wipe</button>
+            <button class="mode" data-compare="split" type="button" role="tab">Side by side</button>
+            <button class="mode" data-compare="toggle" type="button" role="tab">Hold to compare</button>
+          </div>
+        </div>
+
+        <!-- ---------- settings ---------- -->
+
+        <div class="settings">
+          <div class="field-block">
+            <span class="field-label">Upscale</span>
+            <div class="segmented" id="upscale">
+              <button data-value="1" type="button">1×</button>
+              <button data-value="2" type="button" class="is-active">2×</button>
+              <button data-value="3" type="button">3×</button>
+              <button data-value="4" type="button">4×</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Frame boost</span>
+            <div class="segmented" id="fps">
+              <button data-value="0" type="button">Off</button>
+              <button data-value="30" type="button">30 fps</button>
+              <button data-value="60" type="button" class="is-active">60 fps</button>
+              <button data-value="120" type="button">120 fps</button>
+            </div>
+          </div>
+
+          <div class="field-block" id="interp-block">
+            <span class="field-label">Motion estimation</span>
+            <select id="interp">
+              <option value="mci">Motion compensated — best, slowest</option>
+              <option value="blend">Frame blend — fast, slightly soft</option>
+              <option value="dup">Duplicate — fastest, no smoothing</option>
+            </select>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Denoise</span>
+            <div class="segmented" id="denoise">
+              <button data-value="0" type="button">Off</button>
+              <button data-value="1" type="button" class="is-active">Light</button>
+              <button data-value="2" type="button">Medium</button>
+              <button data-value="3" type="button">Strong</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Sharpen</span>
+            <div class="segmented" id="sharpen">
+              <button data-value="0" type="button">Off</button>
+              <button data-value="1" type="button" class="is-active">Natural</button>
+              <button data-value="2" type="button">Crisp</button>
+              <button data-value="3" type="button">Extreme</button>
+            </div>
+          </div>
+
+          <div class="field-block">
+            <span class="field-label">Encode quality</span>
+            <select id="quality">
+              <option value="draft">Draft — quick look</option>
+              <option value="high" selected>High — good balance</option>
+              <option value="max">Maximum — slowest, biggest</option>
+            </select>
+          </div>
+
+          <label class="check">
+            <input id="audio" type="checkbox" checked />
+            <span>Keep the audio</span>
+          </label>
+        </div>
+
+        <p id="output-line" class="output-line"></p>
+        <p id="plan-note" class="hint" hidden></p>
+
+        <div class="render-actions">
+          <button id="render-preview" class="btn ghost" type="button">Preview first 12 s</button>
+          <button id="render-full" class="btn primary" type="button">Enhance the whole video</button>
+        </div>
+        <p id="render-error" class="error-line" hidden></p>
+      </section>
+
+      <!-- ---------- queue ---------- -->
+
+      <section class="panel queue">
+        <div class="queue-head">
+          <h2>Renders</h2>
+          <span id="queue-count" class="muted"></span>
+        </div>
+        <div id="jobs" class="jobs"></div>
+        <p id="jobs-empty" class="empty">Nothing rendered yet.</p>
+      </section>
+
+      <footer class="foot">
+        Everything runs on your Mac through ffmpeg. No upload, no cloud, no account required to look around.
+      </footer>
+    </main>
+
+    <!-- ---------- account sheet ---------- -->
+
+    <dialog id="account-dialog" class="sheet">
+      <header class="sheet-head">
+        <h2 id="sheet-title">Account</h2>
+        <button id="sheet-close" class="icon-btn" type="button" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+
+      <div id="signed-out">
+        <div class="tabs" role="tablist">
+          <button class="tab is-active" data-tab="login" type="button" role="tab">Sign in</button>
+          <button class="tab" data-tab="signup" type="button" role="tab">Create an account</button>
+        </div>
+
+        <form id="auth-form" class="auth-form" autocomplete="on">
+          <label class="field">
+            <span>Email</span>
+            <input id="auth-email" type="email" required placeholder="you@example.com" />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="auth-password" type="password" required minlength="6" placeholder="At least 6 characters" />
+          </label>
+          <button id="auth-submit" class="btn primary wide" type="submit">Sign in</button>
+          <p id="auth-error" class="error-line" hidden></p>
+        </form>
+
+        <button id="demo-button" class="btn ghost wide" type="button">Try the demo account — Studio plan</button>
+        <p class="hint">
+          The demo account is <code>demo@enhance.local</code> with the password <code>demo1234</code>.
+        </p>
+      </div>
+
+      <div id="signed-in" hidden>
+        <div class="who">
+          <div>
+            <strong id="who-email">—</strong>
+            <span id="who-plan" class="muted"></span>
+          </div>
+          <button id="signout-button" class="btn ghost small" type="button">Sign out</button>
+        </div>
+
+        <div class="usage">
+          <div class="usage-bar"><div id="usage-fill"></div></div>
+          <span id="usage-text" class="muted"></span>
+        </div>
+
+        <h3>Plans</h3>
+        <div id="plan-list" class="plans"></div>
+
+        <h3>Licence key</h3>
+        <p class="hint">
+          A key looks like <code>ENH-PRO-20260101-…</code>. Payments mint one; you can also make one by hand.
+        </p>
+        <div class="licence-row">
+          <input id="licence-input" type="text" placeholder="ENH-PRO-…" spellcheck="false" />
+          <button id="licence-button" class="btn ghost small" type="button">Activate</button>
+        </div>
+        <p id="licence-note" class="hint" hidden></p>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" hidden></div>
+  </body>
+</html>

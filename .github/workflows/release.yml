@@ -1,0 +1,90 @@
+name: Release
+
+# Tag a commit and push the tag — GitHub then builds the Mac app itself and
+# attaches it to a Release:
+#
+#   git tag v1.0.0
+#   git push origin v1.0.0
+#
+# Running it from the Actions tab works too (workflow_dispatch).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos-app:
+    name: macOS .app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Fetch yt-dlp and ffmpeg
+        run: node youtube/setup.js
+
+      - name: Draw the icon
+        run: node scripts/make-icon.mjs
+
+      - name: Build the bundle
+        run: ./scripts/build-macos-app.sh
+
+      # Proves the bundle really starts: its launcher is run directly, so a
+      # broken path or a missing binary fails here rather than in someone's
+      # Downloads folder.
+      - name: Smoke-test the bundle
+        run: |
+          "./dist/YouTube Grabber.app/Contents/MacOS/YouTube Grabber" --no-open --port 7898 &
+          APP_PID=$!
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:7898/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:7898/api/health | tee /dev/stderr | grep -q '"ok":true'
+          kill $APP_PID
+          echo "bundle starts and finds its tools"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YouTube-Grabber-macOS
+          path: dist/YouTube-Grabber-macOS.zip
+          if-no-files-found: error
+
+      - name: Attach to the Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --title "YouTube Grabber $GITHUB_REF_NAME" \
+              --notes "Mac app: download YouTube-Grabber-macOS.zip below, unzip it, and drag the app to Applications. It is unsigned, so the first launch needs a right-click → Open (or run \`xattr -dr com.apple.quarantine \"/Applications/YouTube Grabber.app\"\`). On Windows and Linux, use the source: see the README."
+          gh release upload "$GITHUB_REF_NAME" dist/YouTube-Grabber-macOS.zip --clobber
+
+  source-archives:
+    name: Source archives
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zip a clean copy of the source
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix=YouTube-Grabber/ -o dist/YouTube-Grabber-source.zip HEAD
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YouTube-Grabber-source
+          path: dist/YouTube-Grabber-source.zip
+          if-no-files-found: error
+
+      - name: Attach to the Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/YouTube-Grabber-source.zip --clobber
