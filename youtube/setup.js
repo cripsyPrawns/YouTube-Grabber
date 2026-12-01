@@ -89,6 +89,7 @@ async function download(url, destination, label) {
   // Write beside the target and rename at the end, so an interrupted download
   // never leaves a truncated binary that looks installed.
   const partial = `${destination}.download`;
+  await mkdir(path.dirname(destination), { recursive: true });
   await pipeline(Readable.fromWeb(response.body), createWriteStream(partial, { mode: 0o755 }));
   await rename(partial, destination);
   if (!isWindows) await chmod(destination, 0o755);

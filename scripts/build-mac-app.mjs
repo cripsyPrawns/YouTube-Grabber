@@ -107,6 +107,7 @@ async function nodeFor(arch) {
 async function toolFor(tool, arch) {
   const cached = path.join(CACHE, 'tools', `${tool}-${arch}`);
   if (await exists(cached)) return cached;
+  await mkdir(path.dirname(cached), { recursive: true });
   process.stdout.write(`↓ ${tool} (${arch}) … `);
   const fetchArch = tool === 'yt-dlp' ? 'x64' : arch; // yt-dlp_macos is already universal
   const size = await fetchTool(tool, cached, { platform: 'darwin', arch: fetchArch });
