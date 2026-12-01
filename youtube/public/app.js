@@ -783,10 +783,13 @@ async function onJobAction(event) {
       await fetch(`/api/jobs/${id}`, { method: 'DELETE' });
     } else if (action === 'reveal') {
       const response = await fetch(`/api/jobs/${id}/reveal`, { method: 'POST' });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => ({}));
+      // A server in a sandbox cannot open Finder. Say where the file is instead
+      // of leaving the click with no effect.
+      if (!response.ok || !data.ok) {
         card.refs.error.hidden = false;
-        card.refs.error.textContent = data.error || 'Could not open the folder';
+        card.refs.error.textContent = data.error
+          || `Finder could not be opened here — the file is in ${data.outDir || 'the app’s download folder'}`;
       }
     }
     await refreshJobs();

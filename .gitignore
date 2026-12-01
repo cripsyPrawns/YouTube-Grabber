@@ -15,5 +15,8 @@ youtube/config.json
 # Lumen Enhance: uploads, renders, accounts and the licence secret
 enhance/data/
 
-# Built Mac app (scripts/build-macos-app.sh)
+# Built Mac app (scripts/build-mac-app.mjs)
 dist/
+
+# Downloaded binaries kept between app builds
+.cache/

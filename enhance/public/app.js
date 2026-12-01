@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 const state = {
   user: null,
   plans: [],
+  sources: [],
   source: null,
   jobs: [],
   settings: {
@@ -140,7 +141,7 @@ async function boot() {
   bindSettings();
   bindAccount();
   bindKeys();
-  await Promise.allSettled([loadHealth(), loadPlans(), loadMe()]);
+  await Promise.allSettled([loadHealth(), loadPlans(), loadMe(), loadSources()]);
   await refreshJobs({ quiet: true });
   updateReadout();
   after.style.display = 'none';
@@ -167,6 +168,16 @@ async function loadHealth() {
     $('render-preview').disabled = true;
     $('render-full').disabled = true;
     toast(error.message, 'bad');
+  }
+}
+
+/** Every clip on disk, so a render can be compared even after a reload. */
+async function loadSources() {
+  try {
+    const { sources } = await api('/api/sources');
+    state.sources = Array.isArray(sources) ? sources : [];
+  } catch {
+    /* the picker is still usable without the list */
   }
 }
 
@@ -291,6 +302,8 @@ function upload(file) {
 
 function useSource(source) {
   state.source = source;
+  // Keep the list in step, so Compare finds it without another round trip.
+  state.sources = [source, ...state.sources.filter((entry) => entry.id !== source.id)];
   const info = source.info || {};
 
   $('picker').hidden = true;
@@ -512,7 +525,8 @@ function jobCard(job) {
   const fill = job.status === 'done' ? 100 : job.percent;
   const actions = [
     job.status === 'done' ? `<button class="btn tiny ghost" data-act="compare" data-id="${job.id}">Compare</button>` : '',
-    job.status === 'done' ? `<button class="btn tiny ghost" data-act="reveal" data-id="${job.id}">Show file</button>` : '',
+    job.status === 'done' ? `<button class="btn tiny ghost" data-act="save" data-id="${job.id}">Save file</button>` : '',
+    job.status === 'done' ? `<button class="btn tiny ghost" data-act="reveal" data-id="${job.id}">Finder</button>` : '',
     job.status === 'queued' || job.status === 'running'
       ? `<button class="btn tiny ghost" data-act="cancel" data-id="${job.id}">Cancel</button>`
       : `<button class="btn tiny ghost" data-act="remove" data-id="${job.id}">Remove</button>`,
@@ -536,17 +550,60 @@ function jobCard(job) {
     </article>`;
 }
 
+/**
+ * Hand the render over as a download. A hidden frame, not an anchor click: the
+ * browser saves the file and the page stays where it is. An anchor with
+ * `download` is ignored whenever the browser prefers to show the file, which
+ * used to replace the whole app with a bare video player.
+ */
+function saveFile(job) {
+  if (!job.output) return;
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  frame.src = `/api/media/${encodeURIComponent(job.output)}?download=1`;
+  document.body.append(frame);
+  setTimeout(() => frame.remove(), 60_000);
+  toast(`Saving ${job.output} — check your Downloads folder`);
+}
+
+/** Make the render's own clip the one on the stage, so the pair actually matches. */
+async function ensureSource(job) {
+  if (state.source?.id === job.sourceId) return state.source;
+  if (!state.sources.length) await loadSources();
+  const source = state.sources.find((entry) => entry.id === job.sourceId);
+  if (!source) {
+    toast('The original clip for that render is gone — choose it again and re-render', 'bad');
+    return null;
+  }
+  useSource(source);
+  return source;
+}
+
 async function jobAction(action, id) {
   const job = state.jobs.find((entry) => entry.id === id);
   if (!job) return;
   try {
     if (action === 'compare') {
+      // A render in the list may belong to a clip that is not on the stage yet,
+      // and a comparison of two different videos is meaningless.
+      if (!(await ensureSource(job))) return;
       setAfter(job);
       stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
+    if (action === 'save') {
+      saveFile(job);
+      return;
+    }
+    if (action === 'reveal') {
+      const result = await api(`/api/jobs/${id}/reveal`, { method: 'POST' });
+      // Always name the path: a server in a sandbox can launch `open` and still
+      // not bring Finder forward, and then the path is what the user needs.
+      if (result.ok) toast(`The file is at ${result.file}`);
+      else toast(`Finder could not be opened here. The file is at ${result.file} — use Save file`, 'bad');
+      return;
+    }
     if (action === 'cancel') await api(`/api/jobs/${id}/cancel`, { method: 'POST' });
-    if (action === 'reveal') await api(`/api/jobs/${id}/reveal`, { method: 'POST' });
     if (action === 'remove') await api(`/api/jobs/${id}`, { method: 'DELETE' });
     await refreshJobs({ quiet: true });
     if (action === 'cancel') await loadMe();
@@ -566,6 +623,7 @@ function adoptFinished() {
 
 function setAfter(job) {
   if (!job?.output) return;
+  if (state.source && job.sourceId !== state.source.id) return;
   const url = `/api/media/${job.output}`;
   if (after.dataset.url === url) return;
   const time = before.currentTime || 0;

@@ -25,7 +25,7 @@
     "start": "node bin/idlecache.js",
     "yt": "node youtube/server.js",
     "yt:setup": "node youtube/setup.js",
-    "yt:app": "sh scripts/build-macos-app.sh",
+    "yt:app": "node scripts/build-mac-app.mjs",
     "icon": "node scripts/make-icon.mjs",
     "enhance": "node enhance/server.js",
     "enhance:mint": "node enhance/mint.js"

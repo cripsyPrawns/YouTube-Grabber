@@ -345,12 +345,8 @@ async function handle(request, response) {
         sendJson(response, 400, { error: 'Nothing saved yet' });
         return;
       }
-      try {
-        revealInFileManager(path.join(OUTPUT_DIR, file.name));
-        sendJson(response, 200, { ok: true });
-      } catch (error) {
-        sendJson(response, 500, { error: error.message });
-      }
+      const revealed = await revealInFileManager(path.join(OUTPUT_DIR, file.name));
+      sendJson(response, 200, { ok: revealed, name: file.name, outDir: OUTPUT_DIR });
       return;
     }
 

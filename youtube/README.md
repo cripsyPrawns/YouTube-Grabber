@@ -110,14 +110,15 @@ run, and the current support link — that is what the page reads to adapt itsel
 
 ## On the Mac app bundle
 
-The repo's Releases page always has a current **YouTube-Grabber-macOS.zip**, built
-by `.github/workflows/release.yml` on every push to main (and on a `v*` tag for a
-versioned one). `scripts/build-macos-app.sh` is that build, and it can be run
-locally on any Mac.
+The repo's Releases page always has a current app for both chips —
+`YouTube-Grabber-macOS-arm64.zip` and `YouTube-Grabber-macOS-x64.zip` — built by
+`.github/workflows/release.yml` on every push to main (and on a `v*` tag for a
+versioned one). `scripts/build-mac-app.mjs` is that build, and it runs on macOS
+or Linux, so it does not depend on GitHub's scarce macOS runners.
 
 The bundle carries Node, yt-dlp and ffmpeg. Because a bundle is read-only, its
 launcher copies the two binaries into
 `~/Library/Application Support/YouTube Grabber/tools/` on first launch and points
 at them with `YTGRAB_TOOLS_DIR`; `youtube/lib/tools.js` looks there first, and
-`YTGRAB_CONFIG` does the same for `config.json`. The bundle is ad-hoc signed, not
-notarized: expect one right-click → Open on a Mac that did not build it.
+`YTGRAB_CONFIG` does the same for `config.json`. The bundle is ad-hoc signed and
+not notarized: expect one right-click → Open on a Mac that did not build it.

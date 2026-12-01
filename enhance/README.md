@@ -106,7 +106,8 @@ integration: check it against `stripe listen` before you charge anyone.
 | `GET /api/media/<file>` | video with **HTTP range** support, for scrubbing |
 | `GET/POST /api/jobs` | list, or start a render |
 | `GET/DELETE /api/jobs/:id` | one render, or forget it |
-| `POST /api/jobs/:id/cancel` · `reveal` | stop it, show it in Finder |
+| `POST /api/jobs/:id/cancel` · `reveal` | stop it, or show it in Finder |
+| `GET /api/media/<file>?download=1` | the file as a download (works when Finder cannot open) |
 
 ## Layout
 

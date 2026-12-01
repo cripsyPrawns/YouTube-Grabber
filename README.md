@@ -55,10 +55,20 @@ If Windows shows *"Windows protected your PC"*, click **More info** →
 
 ### The Mac app (no Terminal at all)
 
-The [Releases page](../../releases) always has a current
-**`YouTube-Grabber-macOS.zip`**: unzip it, drag **YouTube Grabber** to your
-Applications folder, and open it. It is self-contained — Node, yt-dlp and ffmpeg
-are all inside it — so nothing has to be installed.
+The [Releases page](../../releases) always has a current Mac app, built by CI.
+There are two, one per chip — pick the one for your Mac:
+
+| Your Mac | Download |
+| --- | --- |
+| Apple Silicon (M1, M2, M3, M4 — anything from late 2020 on) | `YouTube-Grabber-macOS-arm64.zip` |
+| Intel (2019 and older) | `YouTube-Grabber-macOS-x64.zip` |
+
+Not sure which?  → **About This Mac** in the Apple menu: *Chip* with an M
+means arm64, *Processor* with Intel means x64.
+
+Unzip it, drag **YouTube Grabber** to your Applications folder, and open it. It is
+self-contained — Node, yt-dlp and ffmpeg are all inside it — so nothing has to be
+installed.
 
 It is **not signed or notarized** by Apple (that needs a paid Apple Developer
 account), so the first launch needs one right-click → **Open** → **Open**, or:
@@ -312,20 +322,14 @@ there, and it is not a bug.
 ```sh
 node youtube/setup.js            # fetch yt-dlp and ffmpeg for this machine
 node scripts/make-icon.mjs       # draw assets/AppIcon.icns
-./scripts/build-macos-app.sh     # → dist/YouTube Grabber.app
+node scripts/build-mac-app.mjs   # → dist/YouTube Grabber.app + a zip per chip
 ```
 
-The build is **universal** by default — x86_64 and arm64 both — so one download
-runs on Intel Macs and Apple Silicon. Add `--arch arm64` for a smaller single-architecture build.
-
-A `.app` can only be built on macOS. The release workflow
-([.github/workflows/release.yml](.github/workflows/release.yml)) runs exactly
-these steps on a macOS runner when you push a tag:
-
-```sh
-git tag v1.0.0
-git push origin v1.0.0
-```
+`--arch arm64` or `--arch x64` builds one chip instead of both; that is how the
+two release downloads are made. The builder also runs on Linux, which is why the
+release workflow on `.github/workflows/release.yml` does not need a macOS runner
+— the scarce ones on GitHub's free tier. Every push to main refreshes the
+downloads on the Releases page.
 
 ## Credits and legal
 

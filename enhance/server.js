@@ -194,7 +194,7 @@ async function serveStatic(response, pathname) {
  * at all, and Chrome will not let you scrub — which is fatal for a before/after
  * player whose whole point is jumping around.
  */
-async function serveMedia(request, response, name) {
+async function serveMedia(request, response, name, { download = false } = {}) {
   if (!/^[\w.-]+\.(mp4|mov|webm|mkv|m4v)$/i.test(name)) {
     sendJson(response, 400, { error: 'Bad media name' });
     return;
@@ -210,6 +210,13 @@ async function serveMedia(request, response, name) {
   }
 
   const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  // `?download=1` hands the file over as a file. It is the only way to give it
+  // to the user when the server cannot open their Finder (a sandbox, a session
+  // with no desktop), so it has to work rather than be a nicety.
+  const disposition = download
+    ? `attachment; filename*=UTF-8''${encodeURIComponent(name)}`
+    : null;
+  const dispositionHeaders = disposition ? { 'content-disposition': disposition } : {};
   const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || '');
 
   if (!range) {
@@ -218,6 +225,7 @@ async function serveMedia(request, response, name) {
       'content-length': info.size,
       'accept-ranges': 'bytes',
       'cache-control': 'no-cache',
+      ...dispositionHeaders,
     });
     if (request.method === 'HEAD') response.end();
     else createReadStream(file).pipe(response);
@@ -249,6 +257,7 @@ async function serveMedia(request, response, name) {
     'content-range': `bytes ${start}-${end}/${info.size}`,
     'accept-ranges': 'bytes',
     'cache-control': 'no-cache',
+    ...dispositionHeaders,
   });
   if (request.method === 'HEAD') {
     response.end();
@@ -552,14 +561,18 @@ async function handle(request, response) {
         sendJson(response, 404, { error: 'Unknown source' });
         return;
       }
-      await serveMedia(request, response, source.file);
+      await serveMedia(request, response, source.file, {
+        download: url.searchParams.get('download') === '1',
+      });
       return;
     }
   }
 
-  // GET /api/media/<file>
+  // GET /api/media/<file>[?download=1]
   if (parts[1] === 'media' && (request.method === 'GET' || request.method === 'HEAD')) {
-    await serveMedia(request, response, parts[2] || '');
+    await serveMedia(request, response, parts[2] || '', {
+      download: url.searchParams.get('download') === '1',
+    });
     return;
   }
 
@@ -644,8 +657,15 @@ async function handle(request, response) {
         sendJson(response, 400, { error: 'Nothing rendered yet' });
         return;
       }
-      revealInFileManager(path.join(OUTPUT_DIR, job.output));
-      sendJson(response, 200, { ok: true });
+      const file = path.join(OUTPUT_DIR, job.output);
+      // A sandboxed or headless server cannot open Finder; say so and give the
+      // page what it needs to hand the file over itself.
+      const revealed = await revealInFileManager(file);
+      sendJson(response, 200, {
+        ok: revealed,
+        file,
+        downloadUrl: `/api/media/${job.output}?download=1`,
+      });
       return;
     }
   }

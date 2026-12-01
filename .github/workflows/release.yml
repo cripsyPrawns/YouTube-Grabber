@@ -30,8 +30,12 @@ env:
 
 jobs:
   macos-app:
-    name: macOS .app
-    runs-on: macos-latest
+    name: Mac app (arm64 + x64)
+    # Ubuntu, not macOS: a .app is only a directory, a plist, a shell script and
+    # Mach-O binaries, and the builder can write all of those from Linux. GitHub's
+    # free macOS runners are scarce and get cancelled after a long queue, so the
+    # one job that matters most must not depend on them.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -39,44 +43,53 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Fetch yt-dlp and ffmpeg
-        run: node youtube/setup.js
-
       - name: Draw the icon
         run: node scripts/make-icon.mjs
 
-      - name: Build the bundle
-        run: ./scripts/build-macos-app.sh
+      - name: Build both bundles
+        run: node scripts/build-mac-app.mjs
 
-      # Runs the bundle's own launcher, so a broken path or a missing binary
-      # fails here rather than in someone's Downloads folder.
-      - name: Smoke-test the bundle
+      - name: Check what was built
         run: |
-          "./dist/YouTube Grabber.app/Contents/MacOS/YouTube Grabber" --no-open --port 7898 &
-          APP_PID=$!
-          for i in $(seq 1 45); do
-            if curl -sf http://127.0.0.1:7898/api/health > /dev/null; then break; fi
-            sleep 1
+          set -eu
+          for arch in arm64 x64; do
+            zip="dist/YouTube-Grabber-macOS-$arch.zip"
+            test -f "$zip"
+            unzip -l "$zip" | grep -q "YouTube Grabber.app/Contents/MacOS/YouTube Grabber"
+            unzip -l "$zip" | grep -q "Contents/Resources/node/node"
+            unzip -l "$zip" | grep -q "Contents/Resources/tools/yt-dlp"
+            unzip -l "$zip" | grep -q "Contents/Resources/tools/ffmpeg"
+            unzip -l "$zip" | grep -q "Contents/Resources/AppIcon.icns"
+            # The executable bits must survive the zip, or the app cannot start.
+            unzip -Z "$zip" | grep -q "^-rwx.*Contents/MacOS/YouTube Grabber" \
+              || { echo "launcher lost its exec bit in $zip"; exit 1; }
+            echo "$zip: $(( $(stat -c%s "$zip") / 1048576 )) MB, looks right"
           done
-          curl -sf http://127.0.0.1:7898/api/health | tee /dev/stderr | grep -q '"ok":true'
-          curl -sf http://127.0.0.1:7898/ | grep -q 'YouTube Grabber'
-          kill $APP_PID
-          echo "the bundle starts and finds its tools"
 
       - uses: actions/upload-artifact@v4
         with:
           name: YouTube-Grabber-macOS
-          path: dist/YouTube-Grabber-macOS.zip
+          path: dist/YouTube-Grabber-macOS-*.zip
           if-no-files-found: error
 
-      - name: Publish the download
+      - name: Publish the downloads
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<'TEXT'
-          Download **YouTube-Grabber-macOS.zip** below, unzip it, and drag
-          **YouTube Grabber** to your Applications folder. It is self-contained:
-          Node, yt-dlp and ffmpeg are all inside, so nothing else needs installing.
+          Two Mac apps — pick the one for your Mac:
+
+          | Your Mac | Download |
+          | --- | --- |
+          | Apple Silicon (M1, M2, M3, M4 — late 2020 and later) | **YouTube-Grabber-macOS-arm64.zip** |
+          | Intel (2019 and earlier) | **YouTube-Grabber-macOS-x64.zip** |
+
+          Not sure? Apple menu → **About This Mac**: a *Chip* with an M means arm64,
+          a *Processor* with Intel means x64.
+
+          Unzip it, drag **YouTube Grabber** to your Applications folder, and open it.
+          It is self-contained: Node, yt-dlp and ffmpeg are all inside, so nothing
+          else needs installing.
 
           It is **not signed or notarized** by Apple, so the first launch needs one
           right-click → **Open** → **Open**. Or, in Terminal:
@@ -92,10 +105,10 @@ jobs:
           TEXT
 
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/YouTube-Grabber-macOS.zip --clobber
+            gh release upload "$TAG" dist/YouTube-Grabber-macOS-arm64.zip dist/YouTube-Grabber-macOS-x64.zip --clobber
             echo "updated the existing release $TAG"
           else
-            gh release create "$TAG" dist/YouTube-Grabber-macOS.zip \
+            gh release create "$TAG" dist/YouTube-Grabber-macOS-arm64.zip dist/YouTube-Grabber-macOS-x64.zip \
               --target "$GITHUB_SHA" \
               --title "YouTube Grabber $TAG" \
               --notes-file notes.md

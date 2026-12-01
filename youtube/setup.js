@@ -65,7 +65,7 @@ export function urlFor(tool, platform, arch) {
   return entry[arch] || entry.x64 || Object.values(entry)[0];
 }
 
-/** Download one tool to one path. Used here and by scripts/build-macos-app.sh. */
+/** Download one tool to one path. Used here and by scripts/build-mac-app.mjs. */
 export async function fetchTool(tool, destination, { platform, arch } = {}) {
   const url = urlFor(tool, platform || process.platform, arch || process.arch);
   if (!url) throw new Error(`${tool}: no build for ${platform || process.platform}/${arch || process.arch}`);
